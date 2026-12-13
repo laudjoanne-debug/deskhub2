@@ -1,0 +1,1162 @@
+{% extends 'base.html' %}
+{% block content %}
+{% macro render_resident_image(image_value, title_text, empty_text, empty_icon, max_height=180) %}
+    {% set img_url = get_upload_url(image_value) %}
+    {% if img_url %}
+        <div class="zoomable-img-wrapper"
+             data-img-src="{{ img_url }}"
+             data-img-title="{{ title_text }}"
+             onclick="openImageViewerFromEl(this)"
+             title="Click to zoom in and inspect"
+             style="max-width: 100%;">
+            <img src="{{ img_url }}"
+                 alt="{{ title_text }}"
+                 class="img-fluid img-thumbnail shadow-sm"
+                 style="max-height: {{ max_height }}px; width: auto; height: auto; object-fit: contain;"
+                 onerror="handleImageLoadError(this)">
+            <div class="zoom-overlay">
+                <i class="bi bi-zoom-in fs-4"></i>
+                <span class="small fw-semibold mt-1">Click to Zoom</span>
+            </div>
+        </div>
+        <p class="text-muted small py-3 d-none image-error-fallback mb-0">
+            <i class="bi {{ empty_icon }} text-secondary me-1"></i>Image file could not be loaded
+        </p>
+    {% elif image_value %}
+        <p class="text-muted small py-3 mb-0">
+            <i class="bi {{ empty_icon }} text-secondary me-1"></i>{{ empty_text }} (file unavailable)
+        </p>
+    {% else %}
+        <p class="text-muted small py-3 mb-0">
+            <i class="bi {{ empty_icon }} text-secondary me-1"></i>{{ empty_text }}
+        </p>
+    {% endif %}
+{% endmacro %}
+<div class="card card-modern p-3 mb-4 d-flex flex-row justify-content-between align-items-center shadow-sm">
+    <h3 class="fw-bold mb-0 d-flex align-items-center gap-2" style="color: var(--gold-dark);">
+        <i class="bi bi-shield-lock-fill"></i>
+        <span>ADMINISTRATOR CONTROL HUB</span>
+    </h3>
+    <button class="btn btn-outline-warning text-dark fw-bold rounded-pill shadow-sm d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#adminPassModal">
+        <i class="bi bi-key-fill text-warning"></i>
+        <span>Change Admin Password</span>
+    </button>
+</div>
+
+<ul class="nav nav-pills mb-4 gap-2" id="adminTabs">
+    <li class="nav-item">
+        <a class="nav-link active d-flex align-items-center gap-2" data-bs-toggle="tab" href="#pendingTab">
+            <i class="bi bi-person-plus-fill"></i>
+            <span>Account Approval Requests</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link d-flex align-items-center gap-2" data-bs-toggle="tab" href="#stateReqTab">
+            <i class="bi bi-clipboard2-pulse-fill"></i>
+            <span>State Request Verification</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link d-flex align-items-center gap-2" data-bs-toggle="tab" href="#docTrackingTab">
+            <i class="bi bi-folder2-open"></i>
+            <span>Resident Directory</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link d-flex align-items-center gap-2" data-bs-toggle="tab" href="#documentManagementTab">
+            <i class="bi bi-file-earmark-text-fill"></i>
+            <span>Document Management</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link d-flex align-items-center gap-2" data-bs-toggle="tab" href="#auditLogTab">
+            <i class="bi bi-clock-history"></i>
+            <span>Audit Logs</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link d-flex align-items-center gap-2" data-bs-toggle="tab" href="#beneficiaryTab">
+            <i class="bi bi-people-fill"></i>
+            <span>Beneficiary Announcements</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link d-flex align-items-center gap-2" data-bs-toggle="tab" href="#announcementTab">
+            <i class="bi bi-megaphone-fill"></i>
+            <span>General Announcements</span>
+        </a>
+    </li>
+</ul>
+
+<div class="tab-content">
+    
+    <!-- 1. ACCOUNT APPROVAL FORM REVIEW -->
+    <div class="tab-pane fade show active" id="pendingTab">
+        <div class="row g-3">
+            {% for u in pending_users %}
+                <div class="col-md-6">
+                    <div class="card border-warning shadow-sm">
+                        <div class="card-body">
+                            <h5 class="fw-bold text-dark d-flex align-items-center gap-2">
+                                <i class="bi bi-person-badge text-warning"></i>
+                                <span>{{ u.first_name }} {{ u.middle_name }} {{ u.last_name }} {{ u.suffix }}</span>
+                            </h5>
+                            <p class="small text-muted mb-3">
+                                <i class="bi bi-person me-1"></i>Username: <strong>{{ u.username }}</strong> 
+                                <span class="mx-1">|</span>
+                                <i class="bi bi-geo-alt-fill text-danger me-1"></i>Purok: <strong>{{ u.purok_address }}</strong>
+                            </p>
+                            
+                            <button class="btn btn-gold btn-sm w-100 rounded-pill shadow-sm d-flex align-items-center justify-content-center gap-2" data-bs-toggle="modal" data-bs-target="#inspectModal{{ u.id }}">
+                                <i class="bi bi-eye-fill"></i>
+                                <span>Inspect Full Form & Valid ID</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Full Information Review Modal -->
+                <div class="modal fade" id="inspectModal{{ u.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header navbar-modern text-white">
+                                <h5 class="modal-title d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-vcard"></i>
+                                    <span>Review Submitted Form: {{ u.first_name }} {{ u.last_name }}</span>
+                                </h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <h6 class="fw-bold border-bottom pb-1 d-flex align-items-center gap-1" style="color: var(--gold-dark);">
+                                            <i class="bi bi-person-lines-fill"></i>
+                                            <span>Personal Information</span>
+                                        </h6>
+                                        <p class="mb-1"><strong>First Name:</strong> {{ u.first_name }}</p>
+                                        <p class="mb-1"><strong>Middle Name:</strong> {{ u.middle_name }}</p>
+                                        <p class="mb-1"><strong>Last Name:</strong> {{ u.last_name }}</p>
+                                        <p class="mb-1"><strong>Suffix:</strong> {{ u.suffix or 'None' }}</p>
+                                        <p class="mb-1"><strong>Date of Birth:</strong> {{ u.dob }}</p>
+                                        <p class="mb-1"><strong>Gender:</strong> {{ u.gender }}</p>
+                                        <p class="mb-1"><strong>Religion:</strong> {{ u.religion }}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <h6 class="fw-bold border-bottom pb-1 d-flex align-items-center gap-1" style="color: var(--gold-dark);">
+                                            <i class="bi bi-geo-alt-fill"></i>
+                                            <span>Contact & Address</span>
+                                        </h6>
+                                        <p class="mb-1"><strong>Purok Address:</strong> {{ u.purok_address }}</p>
+                                        <p class="mb-1"><strong>Phone Number:</strong> {{ u.phone_number }}</p>
+                                        <p class="mb-1"><strong>Email Address:</strong> {{ u.email_address }}</p>
+                                        <p class="mb-1"><strong>City / Municipality:</strong> {{ u.city_municipality }}</p>
+                                        <p class="mb-1"><strong>State / Province:</strong> {{ u.state_province }}</p>
+                                        <p class="mb-1"><strong>Postal Code:</strong> {{ u.postal_code }}</p>
+                                        <p class="mb-1"><strong>Current Address:</strong> {{ u.current_address or 'Not provided' }}, {{ u.current_city_municipality or 'Not provided' }}, {{ u.current_state_province or 'Not provided' }} {{ u.current_postal_code or '' }}</p>
+                                    </div>
+                                    <hr>
+                                    <div class="col-md-6 text-center">
+                                        <h6 class="fw-bold d-flex align-items-center justify-content-center gap-1" style="color: var(--gold-dark);">
+                                            <i class="bi bi-camera-fill"></i>
+                                            <span>Profile Picture</span>
+                                        </h6>
+                                        {{ render_resident_image(u.profile_picture, 'Profile Picture: ' ~ u.first_name ~ ' ' ~ u.last_name, 'No profile picture uploaded', 'bi-image', 180) }}
+                                    </div>
+                                    <div class="col-md-6 text-center">
+                                        <h6 class="fw-bold d-flex align-items-center justify-content-center gap-1" style="color: var(--gold-dark);">
+                                            <i class="bi bi-card-heading"></i>
+                                            <span>Valid ID Document</span>
+                                        </h6>
+                                        {{ render_resident_image(u.valid_id, 'Valid ID: ' ~ u.first_name ~ ' ' ~ u.last_name, 'No ID document uploaded', 'bi-card-image', 180) }}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <a href="{{ url_for('verify_user', user_id=u.id, action='reject') }}" class="btn btn-danger rounded-pill d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-x-circle-fill"></i>
+                                    <span>Reject Application</span>
+                                </a>
+                                <a href="{{ url_for('verify_user', user_id=u.id, action='approve') }}" class="btn btn-success rounded-pill d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    <span>Approve Application</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-person-check fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                    <span>No pending account creation submissions to review.</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 2. STATE REQUEST VERIFICATION DESK -->
+    <div class="tab-pane fade" id="stateReqTab">
+        <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="color: var(--gold-dark);">
+            <i class="bi bi-clipboard2-pulse-fill"></i>
+            <span>Pending Resident State Requests</span>
+        </h5>
+        <div class="row g-3">
+            {% for req in state_requests %}
+                <div class="col-md-6">
+                    <div class="card card-modern p-3 shadow-sm">
+                        <h6 class="fw-bold d-flex align-items-center gap-2">
+                            <i class="bi bi-person-circle text-warning"></i>
+                            <span>{{ req.user.first_name }} {{ req.user.last_name }}</span>
+                        </h6>
+                        <p class="small text-muted mb-2">Requested Categories: 
+                            {% if req.cat_medical %}<span class="badge bg-danger"><i class="bi bi-heart-pulse-fill me-1"></i>Medical</span>{% endif %}
+                            {% if req.cat_pwd %}<span class="badge bg-primary"><i class="bi bi-person-wheelchair me-1"></i>PWD</span>{% endif %}
+                            {% if req.cat_senior %}<span class="badge bg-warning text-dark"><i class="bi bi-person-standing me-1"></i>Senior</span>{% endif %}
+                            {% if req.cat_disaster %}<span class="badge bg-info text-dark"><i class="bi bi-cloud-lightning-rain-fill me-1"></i>Disaster</span>{% endif %}
+                        </p>
+                        <button class="btn btn-gold btn-sm rounded-pill mb-2 shadow-sm d-inline-flex align-items-center justify-content-center gap-2" data-bs-toggle="modal" data-bs-target="#inspectStateModal{{ req.id }}">
+                            <i class="bi bi-card-checklist"></i>
+                            <span>Inspect Evidence & Process</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- State Request Evidence Inspection Modal -->
+                <div class="modal fade" id="inspectStateModal{{ req.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <form action="{{ url_for('process_state_request', req_id=req.id, action='approve') }}" method="POST">
+                                <div class="modal-header navbar-modern text-white">
+                                    <h5 class="modal-title d-flex align-items-center gap-2">
+                                        <i class="bi bi-file-earmark-medical"></i>
+                                        <span>Inspect State Evidence: {{ req.user.first_name }} {{ req.user.last_name }}</span>
+                                    </h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <h6 class="fw-bold d-flex align-items-center gap-1" style="color: var(--gold-dark);">
+                                        <i class="bi bi-images"></i>
+                                        <span>Submitted Evidence Pictures:</span>
+                                    </h6>
+                                    <div class="d-flex gap-3 flex-wrap mb-3">
+                                        {{ render_resident_image(req.evidence_1, 'State Evidence 1: ' ~ req.user.first_name ~ ' ' ~ req.user.last_name, 'No evidence uploaded', 'bi-image', 160) }}
+                                        {% if req.evidence_2 %}
+                                            {{ render_resident_image(req.evidence_2, 'State Evidence 2: ' ~ req.user.first_name ~ ' ' ~ req.user.last_name, 'Evidence 2 unavailable', 'bi-image', 160) }}
+                                        {% endif %}
+                                        {% if req.evidence_3 %}
+                                            {{ render_resident_image(req.evidence_3, 'State Evidence 3: ' ~ req.user.first_name ~ ' ' ~ req.user.last_name, 'Evidence 3 unavailable', 'bi-image', 160) }}
+                                        {% endif %}
+                                    </div>
+                                    <hr>
+                                    <h6 class="fw-bold d-flex align-items-center gap-1" style="color: var(--gold-dark);">
+                                        <i class="bi bi-tags-fill"></i>
+                                        <span>Assign/Confirm Validated Resident Category Tags:</span>
+                                    </h6>
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-md-6">
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_medical" id="sm1" {% if req.cat_medical %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="sm1">
+                                                    <i class="bi bi-heart-pulse-fill text-danger me-1"></i>Medical Problem
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_pwd" id="sm2" {% if req.cat_pwd %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="sm2">
+                                                    <i class="bi bi-person-wheelchair text-primary me-1"></i>PWD
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_senior" id="sm3" {% if req.cat_senior %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="sm3">
+                                                    <i class="bi bi-person-standing text-warning me-1"></i>Senior Citizen
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_disaster" id="sm4" {% if req.cat_disaster %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="sm4">
+                                                    <i class="bi bi-cloud-lightning-rain-fill text-info me-1"></i>Disaster Victim
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                </div>
+                                <div class="modal-footer d-flex justify-content-between">
+                                    <button type="submit" formaction="{{ url_for('process_state_request', req_id=req.id, action='reject') }}" class="btn btn-danger rounded-pill d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-x-circle-fill"></i>
+                                        <span>Disapprove Request</span>
+                                    </button>
+                                    <button type="submit" class="btn btn-success rounded-pill d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-check-circle-fill"></i>
+                                        <span>Approve Request & Assign Categories</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-check2-all fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                    <span>No state validation requests awaiting review.</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- DOCUMENT REQUESTS AND SUBMITTED RESIDENT DOCUMENTS -->
+    <div class="tab-pane fade" id="documentManagementTab">
+        <div class="card card-modern p-3 mb-4 shadow-sm">
+            <h5 class="fw-bold mb-3" style="color: var(--gold-dark);"><i class="bi bi-inboxes-fill me-2"></i>Resident Document Requests</h5>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered bg-white align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Reference</th>
+                            <th>Resident</th>
+                            <th>Document</th>
+                            <th>Date submitted</th>
+                            <th>Status</th>
+                            <th>Details / Update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for doc_request in document_requests %}
+                            <tr>
+                                <td class="text-nowrap fw-semibold">{{ doc_request.reference_number }}</td>
+                                <td>{{ doc_request.user.first_name }} {{ doc_request.user.last_name }}</td>
+                                <td>{{ doc_request.document_type }}</td>
+                                <td class="text-nowrap">{{ doc_request.created_at.strftime('%b %d, %Y %I:%M %p') }} UTC</td>
+                                <td><span class="badge {% if doc_request.status == 'Completed' %}bg-success{% elif doc_request.status == 'Rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ doc_request.status }}</span></td>
+                                <td>
+                                    <div class="d-flex flex-column gap-2">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#documentRequest{{ doc_request.id }}">
+                                            <i class="bi bi-eye me-1"></i>View details
+                                        </button>
+                                        <form action="{{ url_for('update_document_request_status', request_id=doc_request.id) }}" method="POST" class="d-flex gap-1">
+                                            <select name="status" class="form-select form-select-sm" aria-label="Request status for {{ doc_request.reference_number }}">
+                                                {% for status in ['Submitted', 'Processing', 'Ready for Pickup', 'Completed', 'Rejected'] %}
+                                                    <option value="{{ status }}" {% if status == doc_request.status %}selected{% endif %}>{{ status }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-gold text-nowrap">Save</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            <div class="modal fade" id="documentRequest{{ doc_request.id }}" tabindex="-1">
+                                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                                    <div class="modal-content">
+                                        <div class="modal-header navbar-modern text-white">
+                                            <h5 class="modal-title"><i class="bi bi-file-earmark-text me-2"></i>Request {{ doc_request.reference_number }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <dl class="row">
+                                                <dt class="col-sm-4">Resident account</dt>
+                                                <dd class="col-sm-8">{{ doc_request.user.username }} ({{ doc_request.user.first_name }} {{ doc_request.user.last_name }})</dd>
+                                                <dt class="col-sm-4">Document requested</dt>
+                                                <dd class="col-sm-8">{{ doc_request.document_type }}</dd>
+                                                <dt class="col-sm-4">Purpose</dt>
+                                                <dd class="col-sm-8">{{ doc_request.purpose }}</dd>
+                                                <dt class="col-sm-4">Date and status</dt>
+                                                <dd class="col-sm-8">{{ doc_request.created_at.strftime('%B %d, %Y %I:%M %p') }} UTC · {{ doc_request.status }}</dd>
+                                            </dl>
+                                            <hr>
+                                            <h6 class="fw-bold">Submitted identity documents</h6>
+                                            <div class="row g-3">
+                                                <div class="col-md-6 text-center">
+                                                    <div class="small fw-semibold mb-2">Selfie</div>
+                                                    {{ render_resident_image(doc_request.user.profile_picture, 'Selfie: ' ~ doc_request.user.first_name ~ ' ' ~ doc_request.user.last_name, 'No selfie uploaded', 'bi-image', 150) }}
+                                                </div>
+                                                <div class="col-md-6 text-center">
+                                                    <div class="small fw-semibold mb-2">Valid identification</div>
+                                                    {{ render_resident_image(doc_request.user.valid_id, 'Valid ID: ' ~ doc_request.user.first_name ~ ' ' ~ doc_request.user.last_name, 'No ID document uploaded', 'bi-card-image', 150) }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <a class="btn btn-outline-secondary" href="{{ url_for('request_receipt', request_id=doc_request.id) }}" target="_blank">View resident receipt</a>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <tr><td colspan="6" class="text-center text-muted py-4">No resident document requests have been submitted.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card card-modern p-3 shadow-sm">
+            <h5 class="fw-bold mb-3" style="color: var(--gold-dark);"><i class="bi bi-person-vcard-fill me-2"></i>Registration Identity Documents</h5>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered bg-white align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Resident</th><th>Account status</th><th>Selfie</th><th>Valid identification</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for resident in residents %}
+                            <tr>
+                                <td>{{ resident.first_name }} {{ resident.last_name }} <span class="text-muted">({{ resident.username }})</span></td>
+                                <td>{{ resident.status }}</td>
+                                <td>{{ render_resident_image(resident.profile_picture, 'Selfie: ' ~ resident.first_name ~ ' ' ~ resident.last_name, 'No selfie uploaded', 'bi-image', 90) }}</td>
+                                <td>{{ render_resident_image(resident.valid_id, 'Valid ID: ' ~ resident.first_name ~ ' ' ~ resident.last_name, 'No ID document uploaded', 'bi-card-image', 90) }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No resident identity documents are available.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card card-modern p-3 mt-4 shadow-sm">
+            <h5 class="fw-bold mb-3" style="color: var(--gold-dark);"><i class="bi bi-images me-2"></i>State Verification Evidence</h5>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered bg-white align-middle mb-0">
+                    <thead class="table-light"><tr><th>Resident</th><th>Submitted</th><th>Status</th><th>Evidence images</th></tr></thead>
+                    <tbody>
+                        {% for state_request in all_state_requests %}
+                            <tr>
+                                <td>{{ state_request.user.first_name }} {{ state_request.user.last_name }}</td>
+                                <td class="text-nowrap">{{ state_request.created_at.strftime('%b %d, %Y') }}</td>
+                                <td>{{ state_request.status }}</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        {{ render_resident_image(state_request.evidence_1, 'State evidence: ' ~ state_request.user.first_name ~ ' ' ~ state_request.user.last_name, 'Evidence unavailable', 'bi-image', 90) }}
+                                        {% if state_request.evidence_2 %}{{ render_resident_image(state_request.evidence_2, 'Additional state evidence', 'Evidence unavailable', 'bi-image', 90) }}{% endif %}
+                                        {% if state_request.evidence_3 %}{{ render_resident_image(state_request.evidence_3, 'Additional state evidence', 'Evidence unavailable', 'bi-image', 90) }}{% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No state evidence documents have been submitted.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIT HISTORY -->
+    <div class="tab-pane fade" id="auditLogTab">
+        <div class="card card-modern p-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="fw-bold mb-0" style="color: var(--gold-dark);"><i class="bi bi-clock-history me-2"></i>System Activity History</h5>
+                <span class="small text-muted">All recorded system activities</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered bg-white align-middle mb-0">
+                    <thead class="table-light"><tr><th>Account</th><th>Role</th><th>Activity</th><th>Date and time (UTC)</th></tr></thead>
+                    <tbody>
+                        {% for log in audit_logs %}
+                            <tr>
+                                <td>{{ log.account }}</td>
+                                <td>{{ log.role }}</td>
+                                <td>{{ log.activity }}</td>
+                                <td class="text-nowrap">{{ log.created_at.strftime('%b %d, %Y %I:%M:%S %p') }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No system activities have been recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESIDENT DIRECTORY -->
+    <div class="tab-pane fade" id="docTrackingTab">
+        <div class="card card-modern p-3 mb-3 shadow-sm">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-warning">
+                    <i class="bi bi-search fs-5"></i>
+                </span>
+                <input type="text" id="directorySearch" class="form-control form-control-lg border-start-0 ps-0" placeholder="Search document records by name, username, email, or purok...">
+            </div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered bg-white shadow-sm align-middle" id="residentTable">
+                <thead class="bg-gold text-white" style="background: linear-gradient(135deg, #B8860B 0%, #D4AF37 100%);">
+                    <tr>
+                        <th><i class="bi bi-person-fill me-1"></i>Resident Name</th>
+                        <th><i class="bi bi-at me-1"></i>Username</th>
+                        <th><i class="bi bi-geo-alt-fill me-1"></i>Purok Address</th>
+                        <th><i class="bi bi-tags-fill me-1"></i>Category Tags</th>
+                        <th><i class="bi bi-sliders me-1"></i>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in residents %}
+                    <tr>
+                        <td class="fw-bold">{{ r.first_name }} {{ r.last_name }}</td>
+                        <td>{{ r.username }}</td>
+                        <td>{{ r.purok_address }}</td>
+                        <td>
+                            {% if r.cat_medical %}<span class="badge bg-danger me-1"><i class="bi bi-heart-pulse-fill me-1"></i>Medical</span>{% endif %}
+                            {% if r.cat_pwd %}<span class="badge bg-primary me-1"><i class="bi bi-person-wheelchair me-1"></i>PWD</span>{% endif %}
+                            {% if r.cat_senior %}<span class="badge bg-warning text-dark me-1"><i class="bi bi-person-standing me-1"></i>Senior</span>{% endif %}
+                            {% if r.cat_disaster %}<span class="badge bg-info text-dark me-1"><i class="bi bi-cloud-lightning-rain-fill me-1"></i>Disaster</span>{% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button class="btn btn-sm btn-gold rounded-pill shadow-sm d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#viewProfile{{ r.id }}">
+                                    <i class="bi bi-eye-fill"></i>
+                                    <span>View Record</span>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary rounded-pill d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#editCat{{ r.id }}">
+                                    <i class="bi bi-pencil-square"></i>
+                                    <span>Edit Categories</span>
+                                </button>
+                                <button class="btn btn-sm btn-warning rounded-pill d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#resetPass{{ r.id }}">
+                                    <i class="bi bi-key-fill"></i>
+                                    <span>Change Password</span>
+                                </button>
+                                <form action="{{ url_for('delete_resident', user_id=r.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Permanently delete this resident record?');">
+                                    <button type="submit" class="btn btn-sm btn-danger rounded-pill d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-trash3-fill"></i>
+                                        <span>Delete</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Complete Document Tracking Record Modal -->
+                    <div class="modal fade" id="viewProfile{{ r.id }}" tabindex="-1">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <div class="modal-header navbar-modern text-white">
+                                    <h5 class="modal-title d-flex align-items-center gap-2">
+                                        <i class="bi bi-file-earmark-person-fill"></i>
+                                        <span>Full Document Tracking Record: {{ r.first_name }} {{ r.last_name }}</span>
+                                    </h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <h6 class="fw-bold border-bottom pb-1 d-flex align-items-center gap-1" style="color: var(--gold-dark);">
+                                                <i class="bi bi-person-lines-fill"></i>
+                                                <span>Demographic Form Data</span>
+                                            </h6>
+                                            <p class="mb-1"><strong>First Name:</strong> {{ r.first_name }}</p>
+                                            <p class="mb-1"><strong>Middle Name:</strong> {{ r.middle_name }}</p>
+                                            <p class="mb-1"><strong>Last Name:</strong> {{ r.last_name }}</p>
+                                            <p class="mb-1"><strong>Suffix:</strong> {{ r.suffix or 'None' }}</p>
+                                            <p class="mb-1"><strong>Date of Birth:</strong> {{ r.dob }}</p>
+                                            <p class="mb-1"><strong>Gender:</strong> {{ r.gender }}</p>
+                                            <p class="mb-1"><strong>Religion:</strong> {{ r.religion }}</p>
+                                            <p class="mb-1"><strong>Username:</strong> {{ r.username }}</p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <h6 class="fw-bold border-bottom pb-1 d-flex align-items-center gap-1" style="color: var(--gold-dark);">
+                                                <i class="bi bi-geo-alt-fill"></i>
+                                                <span>Contact & Address Info</span>
+                                            </h6>
+                                            <p class="mb-1"><strong>Purok Address:</strong> {{ r.purok_address }}</p>
+                                            <p class="mb-1"><strong>Phone Number:</strong> {{ r.phone_number }}</p>
+                                            <p class="mb-1"><strong>Email Address:</strong> {{ r.email_address }}</p>
+                                            <p class="mb-1"><strong>City / Municipality:</strong> {{ r.city_municipality }}</p>
+                                            <p class="mb-1"><strong>State / Province:</strong> {{ r.state_province }}</p>
+                                            <p class="mb-1"><strong>Postal Code:</strong> {{ r.postal_code }}</p>
+                                            <p class="mb-1"><strong>Current Address:</strong> {{ r.current_address or 'Not provided' }}, {{ r.current_city_municipality or 'Not provided' }}, {{ r.current_state_province or 'Not provided' }} {{ r.current_postal_code or '' }}</p>
+                                            <p class="mb-1"><strong>Account Status:</strong> <span class="badge bg-success">{{ r.status }}</span></p>
+                                        </div>
+                                        <hr>
+                                        <div class="col-md-6 text-center">
+                                            <h6 class="fw-bold d-flex align-items-center justify-content-center gap-1" style="color: var(--gold-dark);">
+                                                <i class="bi bi-camera-fill"></i>
+                                                <span>Profile Picture</span>
+                                            </h6>
+                                            {{ render_resident_image(r.profile_picture, 'Profile Picture: ' ~ r.first_name ~ ' ' ~ r.last_name, 'No profile picture uploaded', 'bi-image', 180) }}
+                                        </div>
+                                        <div class="col-md-6 text-center">
+                                            <h6 class="fw-bold d-flex align-items-center justify-content-center gap-1" style="color: var(--gold-dark);">
+                                                <i class="bi bi-card-heading"></i>
+                                                <span>Valid ID Document</span>
+                                            </h6>
+                                            {{ render_resident_image(r.valid_id, 'Valid ID: ' ~ r.first_name ~ ' ' ~ r.last_name, 'No ID document uploaded', 'bi-card-image', 180) }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Edit Categories Modal -->
+                    <div class="modal fade" id="editCat{{ r.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <form action="{{ url_for('update_resident_categories', user_id=r.id) }}" method="POST">
+                                    <div class="modal-header navbar-modern text-white">
+                                        <h5 class="modal-title d-flex align-items-center gap-2">
+                                            <i class="bi bi-tags-fill"></i>
+                                            <span>Manage Categories: {{ r.first_name }}</span>
+                                        </h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="d-flex flex-column gap-2">
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_medical" id="mc1{{ r.id }}" {% if r.cat_medical %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="mc1{{ r.id }}">
+                                                    <i class="bi bi-heart-pulse-fill text-danger me-1"></i>Medical Problem
+                                                </label>
+                                            </div>
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_pwd" id="mc2{{ r.id }}" {% if r.cat_pwd %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="mc2{{ r.id }}">
+                                                    <i class="bi bi-person-wheelchair text-primary me-1"></i>PWD
+                                                </label>
+                                            </div>
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_senior" id="mc3{{ r.id }}" {% if r.cat_senior %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="mc3{{ r.id }}">
+                                                    <i class="bi bi-person-standing text-warning me-1"></i>Senior Citizen
+                                                </label>
+                                            </div>
+                                            <div class="form-check p-2 border rounded bg-light d-flex align-items-center gap-2">
+                                                <input class="form-check-input ms-0 me-1" type="checkbox" name="cat_disaster" id="mc4{{ r.id }}" {% if r.cat_disaster %}checked{% endif %}>
+                                                <label class="form-check-label small fw-semibold" for="mc4{{ r.id }}">
+                                                    <i class="bi bi-cloud-lightning-rain-fill text-info me-1"></i>Disaster Victim
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="submit" class="btn btn-gold rounded-pill shadow-sm d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-check-circle-fill"></i>
+                                            <span>Save Category Updates</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reset Password Modal -->
+                    <div class="modal fade" id="resetPass{{ r.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <form action="{{ url_for('admin_change_password', user_id=r.id) }}" method="POST">
+                                    <div class="modal-header navbar-modern text-white">
+                                        <h5 class="modal-title d-flex align-items-center gap-2">
+                                            <i class="bi bi-key-fill"></i>
+                                            <span>Change Password for {{ r.first_name }}</span>
+                                        </h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <label class="form-label small fw-semibold text-secondary">Set New Password</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                                            <input type="password" name="new_password" class="form-control" placeholder="At least 8 letters and numbers" minlength="8" pattern="[A-Za-z0-9]+" required data-warning="New password must be at least 8 characters and contain letters and numbers only.">
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="submit" class="btn btn-gold rounded-pill shadow-sm d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-check-circle-fill"></i>
+                                            <span>Update Password</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 4. BENEFICIARY ANNOUNCEMENTS DESK -->
+    <div class="tab-pane fade" id="beneficiaryTab">
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="card card-modern shadow-sm">
+                    <div class="card-header card-header-gold py-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-plus-circle-fill text-warning fs-5"></i>
+                        <h5 class="mb-0 fw-bold" style="color: var(--gold-dark);">Publish Beneficiary Notice</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ url_for('post_beneficiary_announcement') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">
+                                    <i class="bi bi-fonts me-1 text-warning"></i>Notice Title
+                                </label>
+                                <input type="text" name="title" class="form-control" maxlength="150" placeholder="e.g. 4Ps Distribution Q1" required data-warning="Enter a notice title of 150 characters or fewer.">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">
+                                    <i class="bi bi-card-text me-1 text-warning"></i>Program Description
+                                </label>
+                                <textarea name="description" class="form-control" rows="3" placeholder="Provide details regarding the program..." required></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary d-flex align-items-center justify-content-between">
+                                    <span><i class="bi bi-people-fill me-1 text-warning"></i>Select Approved Beneficiaries:</span>
+                                </label>
+                                <div class="input-group input-group-sm mb-2">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="text" id="benSearchInput" class="form-control" placeholder="Search resident name...">
+                                </div>
+                                <div id="benResidentsList" style="max-height: 200px; overflow-y: auto;" class="border p-2 rounded bg-light">
+                                    {% for resident in approved_residents %}
+                                        <div class="form-check ben-item py-1">
+                                            <input class="form-check-input" type="checkbox" name="selected_residents" value="{{ resident.id }}" id="ben{{ resident.id }}">
+                                            <label class="form-check-label small" for="ben{{ resident.id }}">
+                                                <i class="bi bi-person me-1 text-secondary"></i>
+                                                {{ resident.first_name }} {{ resident.last_name }} 
+                                                <span class="text-muted">({{ resident.purok_address }})</span>
+                                            </label>
+                                        </div>
+                                    {% else %}
+                                        <p class="text-muted small mb-0 text-center py-2">No approved residents available.</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-gold w-100 rounded-pill shadow-sm d-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-send-fill"></i>
+                                <span>Publish Beneficiary List</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="color: var(--gold-dark);">
+                    <i class="bi bi-people-fill"></i>
+                    <span>Published Beneficiary Announcements</span>
+                </h5>
+                {% for ba in beneficiary_announcements %}
+                    <div class="card mb-2 shadow-sm border-start border-4 border-warning">
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1 fw-bold d-flex align-items-center gap-1">
+                                    <i class="bi bi-award-fill text-warning"></i>
+                                    <span>{{ ba.title }}</span>
+                                </h6>
+                                <p class="small text-muted mb-0">{{ ba.description }}</p>
+                            </div>
+                            <form action="{{ url_for('delete_beneficiary_announcement', ba_id=ba.id) }}" method="POST">
+                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill d-inline-flex align-items-center gap-1" onclick="return confirm('Delete this beneficiary announcement?');">
+                                    <i class="bi bi-trash3-fill"></i>
+                                    <span>Delete</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-people fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                        <span>No beneficiary announcements published.</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. GENERAL ANNOUNCEMENTS DESK -->
+    <div class="tab-pane fade" id="announcementTab">
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="card card-modern shadow-sm">
+                    <div class="card-header card-header-gold py-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-pencil-square text-warning fs-5"></i>
+                        <h5 class="mb-0 fw-bold" style="color: var(--gold-dark);">Post General Announcement</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ url_for('post_announcement') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">
+                                    <i class="bi bi-fonts me-1 text-warning"></i>Title
+                                </label>
+                                <input type="text" name="title" class="form-control" maxlength="150" placeholder="Announcement Title" required data-warning="Enter an announcement title of 150 characters or fewer.">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">
+                                    <i class="bi bi-tag-fill me-1 text-warning"></i>Category
+                                </label>
+                                <select name="category" class="form-select">
+                                    <option>General</option>
+                                    <option>Meeting</option>
+                                    <option>Emergency</option>
+                                    <option>Health</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">
+                                    <i class="bi bi-card-text me-1 text-warning"></i>Content
+                                </label>
+                                <textarea name="content" class="form-control" rows="4" placeholder="Announcement details..." required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-gold w-100 rounded-pill shadow-sm d-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-megaphone-fill"></i>
+                                <span>Publish Announcement</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="color: var(--gold-dark);">
+                    <i class="bi bi-megaphone-fill"></i>
+                    <span>Active General Announcements</span>
+                </h5>
+                {% for a in announcements %}
+                    <div class="card mb-2 shadow-sm border-start border-4 border-warning">
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-0 fw-bold d-flex align-items-center gap-1">
+                                    <i class="bi bi-bell-fill text-warning"></i>
+                                    <span>{{ a.title }}</span>
+                                    <span class="badge badge-gold ms-2 d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-tag-fill"></i>{{ a.category }}
+                                    </span>
+                                </h6>
+                                <p class="small text-muted mb-0 mt-1">{{ a.content }}</p>
+                            </div>
+                            <form action="{{ url_for('delete_announcement', ann_id=a.id) }}" method="POST">
+                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill d-inline-flex align-items-center gap-1" onclick="return confirm('Delete this announcement?');">
+                                    <i class="bi bi-trash3-fill"></i>
+                                    <span>Delete</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-newspaper fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                        <span>No published general announcements.</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Admin Self Password Modal -->
+<div class="modal fade" id="adminPassModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ url_for('admin_change_password', user_id=admin_user.id) }}" method="POST">
+                <div class="modal-header navbar-modern text-white">
+                    <h5 class="modal-title d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-lock-fill"></i>
+                        <span>Change Admin Password</span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label small fw-semibold text-secondary">Enter New Admin Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-key-fill"></i></span>
+                        <input type="password" name="new_password" class="form-control" placeholder="At least 8 letters and numbers" minlength="8" pattern="[A-Za-z0-9]+" required data-warning="New password must be at least 8 characters and contain letters and numbers only.">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-gold rounded-pill shadow-sm d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>Update Password</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Interactive Image Inspection Lightbox Modal -->
+<div class="modal fade" id="imageViewerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 92vw;">
+        <div class="modal-content border-0 shadow-lg text-white" style="background: rgba(18, 20, 24, 0.96); backdrop-filter: blur(10px); border-radius: 16px;">
+            <!-- Header Toolbar -->
+            <div class="modal-header border-bottom border-secondary py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge rounded-circle p-2 bg-warning text-dark">
+                        <i class="bi bi-search fs-6"></i>
+                    </span>
+                    <div>
+                        <h6 id="imageViewerTitle" class="mb-0 fw-bold text-white text-truncate" style="max-width: 320px;">Image Inspection</h6>
+                        <small class="text-white-50">Resident Document Inspection</small>
+                    </div>
+                    <span id="imageViewerZoomLevel" class="badge rounded-pill bg-dark border border-secondary text-warning px-3 py-2 ms-2 fs-6">100%</span>
+                </div>
+                
+                <!-- Action Controls Toolbar -->
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <div class="btn-group shadow-sm" role="group">
+                        <button type="button" class="btn btn-sm btn-outline-light d-flex align-items-center gap-1" onclick="zoomInImage()" title="Zoom In (+ or Mouse Wheel Up)">
+                            <i class="bi bi-zoom-in text-warning"></i>
+                            <span class="d-none d-md-inline">Zoom In</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-light d-flex align-items-center gap-1" onclick="zoomOutImage()" title="Zoom Out (- or Mouse Wheel Down)">
+                            <i class="bi bi-zoom-out text-warning"></i>
+                            <span class="d-none d-md-inline">Zoom Out</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-light d-flex align-items-center gap-1" onclick="resetImageZoom()" title="Reset Zoom (100% or R)">
+                            <i class="bi bi-arrow-counterclockwise text-warning"></i>
+                            <span class="d-none d-md-inline">Reset</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-light d-flex align-items-center gap-1" onclick="rotateImage()" title="Rotate 90 degrees">
+                            <i class="bi bi-arrow-repeat text-warning"></i>
+                            <span class="d-none d-md-inline">Rotate</span>
+                        </button>
+                    </div>
+
+                    <a id="imageViewerDownloadBtn" href="#" target="_blank" class="btn btn-sm btn-outline-warning rounded-pill d-flex align-items-center gap-1" title="Open full high-resolution image in new tab">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                        <span class="d-none d-md-inline">Full Image</span>
+                    </a>
+
+                    <button type="button" class="btn btn-sm btn-light rounded-circle shadow-sm ms-2" data-bs-dismiss="modal" title="Close (Esc)">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Image Canvas / Pan Container -->
+            <div class="modal-body p-0 position-relative" id="imageViewerContainer" title="Double click to toggle zoom, scroll to zoom in/out, drag to pan">
+                <img id="imageViewerTarget" src="" alt="Enlarged Document" />
+            </div>
+
+            <!-- Footer Quick Info & Shortcuts -->
+            <div class="modal-footer border-top border-secondary py-2 px-3 d-flex justify-content-between align-items-center text-white-50 small">
+                <div class="d-flex align-items-center gap-3">
+                    <span><i class="bi bi-mouse me-1 text-warning"></i><strong>Scroll:</strong> Zoom In / Out</span>
+                    <span><i class="bi bi-hand-index me-1 text-warning"></i><strong>Double Click:</strong> Toggle 200%</span>
+                    <span><i class="bi bi-arrows-move me-1 text-warning"></i><strong>Drag:</strong> Pan around</span>
+                </div>
+                <div>
+                    <span class="badge bg-secondary bg-opacity-50"><kbd class="bg-dark text-warning">+</kbd> / <kbd class="bg-dark text-warning">-</kbd> to Zoom</span>
+                    <span class="badge bg-secondary bg-opacity-50 ms-1"><kbd class="bg-dark text-warning">R</kbd> Reset</span>
+                    <span class="badge bg-secondary bg-opacity-50 ms-1"><kbd class="bg-dark text-warning">Esc</kbd> Close</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Live Directory Search Filter
+    document.getElementById('directorySearch').addEventListener('keyup', function() {
+        let filter = this.value.toLowerCase();
+        let rows = document.querySelectorAll('#residentTable tbody tr');
+        rows.forEach(row => {
+            let text = row.innerText.toLowerCase();
+            row.style.display = text.includes(filter) ? '' : 'none';
+        });
+    });
+
+    // Beneficiary Resident Search Filter
+    document.getElementById('benSearchInput').addEventListener('keyup', function() {
+        let filter = this.value.toLowerCase();
+        let items = document.querySelectorAll('#benResidentsList .ben-item');
+        items.forEach(item => {
+            let text = item.innerText.toLowerCase();
+            item.style.display = text.includes(filter) ? '' : 'none';
+        });
+    });
+
+    // Image Viewer Inspection System
+    let currentZoom = 1;
+    let currentRotation = 0;
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let translateX = 0, translateY = 0;
+
+    function updateImageTransform() {
+        const img = document.getElementById('imageViewerTarget');
+        const badge = document.getElementById('imageViewerZoomLevel');
+        const container = document.getElementById('imageViewerContainer');
+        
+        if (img) {
+            img.style.transform = `translate(${translateX}px, ${translateY}px) scale(${currentZoom}) rotate(${currentRotation}deg)`;
+        }
+        if (badge) {
+            badge.textContent = `${Math.round(currentZoom * 100)}%`;
+        }
+        if (container) {
+            if (currentZoom > 1) {
+                container.style.cursor = isDragging ? 'grabbing' : 'grab';
+            } else {
+                container.style.cursor = 'default';
+            }
+        }
+    }
+
+    function zoomInImage() {
+        if (currentZoom < 6) {
+            currentZoom = Math.round((currentZoom + 0.25) * 100) / 100;
+            updateImageTransform();
+        }
+    }
+
+    function zoomOutImage() {
+        if (currentZoom > 0.5) {
+            currentZoom = Math.round((currentZoom - 0.25) * 100) / 100;
+            if (currentZoom <= 1) {
+                translateX = 0;
+                translateY = 0;
+            }
+            updateImageTransform();
+        }
+    }
+
+    function resetImageZoom() {
+        currentZoom = 1;
+        currentRotation = 0;
+        translateX = 0;
+        translateY = 0;
+        updateImageTransform();
+    }
+
+    function rotateImage() {
+        currentRotation = (currentRotation + 90) % 360;
+        updateImageTransform();
+    }
+
+    function handleImageLoadError(imgEl) {
+        const wrapper = imgEl.closest('.zoomable-img-wrapper');
+        if (wrapper) {
+            wrapper.classList.add('d-none');
+            const fallback = wrapper.nextElementSibling;
+            if (fallback && fallback.classList.contains('image-error-fallback')) {
+                fallback.classList.remove('d-none');
+            }
+        }
+    }
+
+    function openImageViewerFromEl(el) {
+        if (!el) return;
+        openImageViewer(el.dataset.imgSrc, el.dataset.imgTitle);
+    }
+
+    function openImageViewer(src, title) {
+        if (!src) return;
+        const img = document.getElementById('imageViewerTarget');
+        const titleEl = document.getElementById('imageViewerTitle');
+        const downloadBtn = document.getElementById('imageViewerDownloadBtn');
+        
+        if (img) img.src = src;
+        if (titleEl) titleEl.textContent = title || 'Image Inspection';
+        if (downloadBtn) downloadBtn.href = src;
+        
+        resetImageZoom();
+
+        const viewerModalEl = document.getElementById('imageViewerModal');
+        let viewerModal = bootstrap.Modal.getInstance(viewerModalEl);
+        if (!viewerModal) {
+            viewerModal = new bootstrap.Modal(viewerModalEl);
+        }
+        viewerModal.show();
+    }
+
+    // Initialize viewer interactions & stacked modal handling
+    document.addEventListener('DOMContentLoaded', function() {
+        const container = document.getElementById('imageViewerContainer');
+        const viewerModalEl = document.getElementById('imageViewerModal');
+
+        if (viewerModalEl) {
+            viewerModalEl.addEventListener('show.bs.modal', function () {
+                this.style.zIndex = '1085';
+                setTimeout(() => {
+                    const backdrops = document.querySelectorAll('.modal-backdrop');
+                    if (backdrops.length > 0) {
+                        backdrops[backdrops.length - 1].style.zIndex = '1080';
+                    }
+                }, 10);
+            });
+
+            viewerModalEl.addEventListener('hidden.bs.modal', function () {
+                resetImageZoom();
+                // Ensure parent inspection modal retains scrollability & focus
+                const openModals = document.querySelectorAll('.modal.show');
+                if (openModals.length > 0) {
+                    document.body.classList.add('modal-open');
+                }
+            });
+        }
+
+        if (container) {
+            // Mouse wheel zoom
+            container.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                if (e.deltaY < 0) {
+                    zoomInImage();
+                } else {
+                    zoomOutImage();
+                }
+            }, { passive: false });
+
+            // Double click to toggle 100% and 200%
+            container.addEventListener('dblclick', function(e) {
+                e.preventDefault();
+                if (currentZoom === 1) {
+                    currentZoom = 2;
+                } else {
+                    currentZoom = 1;
+                    translateX = 0;
+                    translateY = 0;
+                }
+                updateImageTransform();
+            });
+
+            // Click and drag to pan when zoomed
+            container.addEventListener('mousedown', function(e) {
+                if (currentZoom > 1) {
+                    isDragging = true;
+                    startX = e.clientX - translateX;
+                    startY = e.clientY - translateY;
+                    container.style.cursor = 'grabbing';
+                }
+            });
+
+            window.addEventListener('mousemove', function(e) {
+                if (isDragging) {
+                    e.preventDefault();
+                    translateX = e.clientX - startX;
+                    translateY = e.clientY - startY;
+                    updateImageTransform();
+                }
+            });
+
+            window.addEventListener('mouseup', function() {
+                if (isDragging) {
+                    isDragging = false;
+                    if (container) container.style.cursor = currentZoom > 1 ? 'grab' : 'default';
+                }
+            });
+        }
+
+        // Keyboard shortcuts when viewer is active
+        window.addEventListener('keydown', function(e) {
+            const viewerModalEl = document.getElementById('imageViewerModal');
+            if (viewerModalEl && viewerModalEl.classList.contains('show')) {
+                if (e.key === '+' || e.key === '=') {
+                    e.preventDefault();
+                    zoomInImage();
+                } else if (e.key === '-' || e.key === '_') {
+                    e.preventDefault();
+                    zoomOutImage();
+                } else if (e.key === '0' || e.key.toLowerCase() === 'r') {
+                    e.preventDefault();
+                    resetImageZoom();
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

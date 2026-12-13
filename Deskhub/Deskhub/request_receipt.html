@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card card-modern shadow-sm" id="requestReceipt">
+            <div class="card-header card-header-gold text-center py-4">
+                <i class="bi bi-receipt-cutoff fs-1" style="color: var(--gold-dark);"></i>
+                <h3 class="fw-bold mb-1" style="color: var(--gold-dark);">Barangay Document Request Receipt</h3>
+                <p class="text-muted mb-0">Barangay San Carlos Desk System</p>
+            </div>
+            <div class="card-body p-4 p-md-5">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 border-bottom pb-3 mb-4">
+                    <div>
+                        <div class="small text-muted">Request reference number</div>
+                        <div class="fs-5 fw-bold">{{ document_request.reference_number }}</div>
+                    </div>
+                    <span class="badge fs-6 {% if document_request.status == 'Completed' %}bg-success{% elif document_request.status == 'Rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                        {{ document_request.status }}
+                    </span>
+                </div>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 mb-2">Resident</dt>
+                    <dd class="col-sm-8 mb-2">{{ user.first_name }} {{ user.last_name }}{% if user.suffix %} {{ user.suffix }}{% endif %}</dd>
+                    <dt class="col-sm-4 mb-2">Document requested</dt>
+                    <dd class="col-sm-8 mb-2">{{ document_request.document_type }}</dd>
+                    <dt class="col-sm-4 mb-2">Date submitted</dt>
+                    <dd class="col-sm-8 mb-2">{{ document_request.created_at.strftime('%B %d, %Y at %I:%M %p') }} UTC</dd>
+                    <dt class="col-sm-4 mb-2">Purpose</dt>
+                    <dd class="col-sm-8 mb-2">{{ document_request.purpose }}</dd>
+                </dl>
+                <div class="alert alert-info mt-4 mb-0">
+                    Keep this reference number when following up on your request. The status shown here reflects the latest update from the Barangay Service Desk.
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-between flex-wrap gap-2 py-3">
+                <a href="{{ url_for('resident_hub') }}" class="btn btn-outline-secondary rounded-pill"><i class="bi bi-arrow-left me-1"></i>Back to Resident Hub</a>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-warning text-dark rounded-pill" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+                    <a href="{{ url_for('request_receipt', request_id=document_request.id, download=1) }}" class="btn btn-gold rounded-pill"><i class="bi bi-download me-1"></i>Download Receipt</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<style>
+    @media print {
+        body { background: #fff !important; }
+        nav, .card-footer, .alert { display: none !important; }
+        .card-modern { border: 0 !important; box-shadow: none !important; }
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,327 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-xl-10 col-lg-11">
+        <div class="card card-modern shadow-sm">
+            <div class="card-header card-header-gold py-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="icon-circle shadow-sm">
+                        <i class="bi bi-person-vcard-fill fs-4"></i>
+                    </div>
+                    <div>
+                        <h4 class="mb-0 fw-bold" style="color: var(--gold-dark);">Resident Account Registration</h4>
+                        <small class="text-muted">Complete the four steps to submit your application.</small>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold" id="stepLabel">Step 1 of 4: Personal Information</span>
+                    <span class="small text-muted">Fields marked * are required.</span>
+                </div>
+                <div class="progress mb-4" role="progressbar" aria-label="Registration progress" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" id="stepProgress" style="width: 25%; background-color: var(--gold-dark);"></div>
+                </div>
+
+                <form id="regForm" action="{{ url_for('register') }}" method="POST" enctype="multipart/form-data" novalidate>
+                    <section class="registration-step" data-step="0">
+                        <h5 class="fw-bold border-bottom pb-2 mb-3">1. Personal Information</h5>
+                        <div class="row g-3">
+                            <div class="col-md-4 form-field">
+                                <label for="firstName" class="form-label">First name *</label>
+                                <input id="firstName" type="text" name="first_name" class="form-control" maxlength="50" pattern="[A-Za-z][A-Za-z .'-]{0,49}" required data-warning="Enter your first name using letters, spaces, apostrophes, periods, or hyphens.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-4 form-field">
+                                <label for="middleName" class="form-label">Middle name or N/A *</label>
+                                <input id="middleName" type="text" name="middle_name" class="form-control" value="N/A" maxlength="50" pattern="(?:N/A|[A-Za-z][A-Za-z .'-]{0,49})" required data-warning="Enter your middle name or type N/A.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-4 form-field">
+                                <label for="lastName" class="form-label">Last name *</label>
+                                <input id="lastName" type="text" name="last_name" class="form-control" maxlength="50" pattern="[A-Za-z][A-Za-z .'-]{0,49}" required data-warning="Enter your last name using letters, spaces, apostrophes, periods, or hyphens.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-4 form-field">
+                                <label for="suffix" class="form-label">Suffix (optional)</label>
+                                <select id="suffix" name="suffix" class="form-select" data-warning="Choose a suffix from the list or leave this blank.">
+                                    <option value="">No suffix</option>
+                                    <option>Jr.</option>
+                                    <option>Sr.</option>
+                                    <option>II</option>
+                                    <option>III</option>
+                                    <option>IV</option>
+                                    <option>V</option>
+                                </select>
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-4 form-field">
+                                <label for="dob" class="form-label">Date of birth *</label>
+                                <input id="dob" type="date" name="dob" class="form-control" required data-warning="Choose a valid date of birth. A future date is not allowed.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-4 form-field">
+                                <label for="gender" class="form-label">Gender *</label>
+                                <select id="gender" name="gender" class="form-select" required data-warning="Select Male, Female, or Other.">
+                                    <option value="">Select gender</option>
+                                    <option>Male</option>
+                                    <option>Female</option>
+                                    <option>Other</option>
+                                </select>
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-6 form-field">
+                                <label for="religion" class="form-label">Religion *</label>
+                                <input id="religion" type="text" name="religion" class="form-control" maxlength="50" required data-warning="Enter your religion (50 characters or fewer).">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-6 form-field">
+                                <label for="phone" class="form-label">Philippine mobile number *</label>
+                                <input id="phone" type="tel" name="phone_number" class="form-control" placeholder="09123456789 or +639123456789" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" required data-warning="Enter an 11-digit number starting with 09 or a number starting with +639.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-12 form-field">
+                                <label for="email" class="form-label">Email address *</label>
+                                <input id="email" type="email" name="email_address" class="form-control" maxlength="120" placeholder="name@example.com" required data-warning="Enter a valid email address, such as name@example.com.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-end">
+                            <button type="button" class="btn btn-gold rounded-pill px-4" data-next>Next: Addresses <i class="bi bi-arrow-right-circle ms-1"></i></button>
+                        </div>
+                    </section>
+
+                    <section class="registration-step d-none" data-step="1" aria-hidden="true">
+                        <h5 class="fw-bold border-bottom pb-2 mb-3">2. Current Address and Home Address</h5>
+                        <p class="text-muted small">Enter both addresses separately. Postal codes must contain four digits.</p>
+                        <div class="row g-4">
+                            <div class="col-lg-6">
+                                <div class="p-3 border rounded h-100 bg-light">
+                                    <h6 class="fw-bold text-dark"><i class="bi bi-geo-alt-fill text-warning me-1"></i>Current Address</h6>
+                                    <div class="form-field mb-3">
+                                        <label for="currentAddress" class="form-label">House, street, and purok *</label>
+                                        <input id="currentAddress" name="current_address" class="form-control" maxlength="150" required data-warning="Enter your current house, street, or purok address.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                    <div class="form-field mb-3">
+                                        <label for="currentCity" class="form-label">City / municipality *</label>
+                                        <input id="currentCity" name="current_city_municipality" class="form-control" maxlength="50" required data-warning="Enter your current city or municipality.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                    <div class="form-field mb-3">
+                                        <label for="currentProvince" class="form-label">Province *</label>
+                                        <input id="currentProvince" name="current_state_province" class="form-control" maxlength="50" required data-warning="Enter your current province.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="currentPostal" class="form-label">Postal code *</label>
+                                        <input id="currentPostal" name="current_postal_code" class="form-control" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required data-warning="Enter your four-digit current postal code.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="p-3 border rounded h-100 bg-light">
+                                    <h6 class="fw-bold text-dark"><i class="bi bi-house-door-fill text-warning me-1"></i>Home Address</h6>
+                                    <div class="form-field mb-3">
+                                        <label for="homeAddress" class="form-label">House, street, and purok *</label>
+                                        <input id="homeAddress" name="home_address" class="form-control" maxlength="100" required data-warning="Enter your home house, street, or purok address.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                    <div class="form-field mb-3">
+                                        <label for="homeCity" class="form-label">City / municipality *</label>
+                                        <input id="homeCity" name="home_city_municipality" class="form-control" maxlength="50" required data-warning="Enter your home city or municipality.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                    <div class="form-field mb-3">
+                                        <label for="homeProvince" class="form-label">Province *</label>
+                                        <input id="homeProvince" name="home_state_province" class="form-control" maxlength="50" required data-warning="Enter your home province.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="homePostal" class="form-label">Postal code *</label>
+                                        <input id="homePostal" name="home_postal_code" class="form-control" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required data-warning="Enter your four-digit home postal code.">
+                                        <div class="field-feedback invalid-feedback"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-previous><i class="bi bi-arrow-left-circle me-1"></i>Back</button>
+                            <button type="button" class="btn btn-gold rounded-pill px-4" data-next>Next: Identity Documents <i class="bi bi-arrow-right-circle ms-1"></i></button>
+                        </div>
+                    </section>
+
+                    <section class="registration-step d-none" data-step="2" aria-hidden="true">
+                        <h5 class="fw-bold border-bottom pb-2 mb-3">3. Valid Identification and Selfie</h5>
+                        <p class="text-muted small">Upload readable JPG, JPEG, PNG, or WEBP images. Preview each image before continuing.</p>
+                        <div class="row g-4">
+                            <div class="col-md-6 form-field">
+                                <label for="validId" class="form-label fw-semibold">Valid identification document *</label>
+                                <input id="validId" type="file" name="valid_id" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required data-warning="Choose a readable JPG, JPEG, PNG, or WEBP identification image.">
+                                <div class="field-feedback invalid-feedback"></div>
+                                <img id="validIdPreview" class="img-thumbnail mt-3 d-none" alt="Preview of uploaded identification document" style="max-height: 220px;">
+                            </div>
+                            <div class="col-md-6 form-field">
+                                <label for="selfie" class="form-label fw-semibold">Selfie for identity verification *</label>
+                                <input id="selfie" type="file" name="profile_picture" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required data-warning="Choose a readable JPG, JPEG, PNG, or WEBP selfie image.">
+                                <div class="field-feedback invalid-feedback"></div>
+                                <img id="selfiePreview" class="img-thumbnail mt-3 d-none" alt="Preview of uploaded selfie" style="max-height: 220px;">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-previous><i class="bi bi-arrow-left-circle me-1"></i>Back</button>
+                            <button type="button" class="btn btn-gold rounded-pill px-4" data-next>Next: Account Security <i class="bi bi-arrow-right-circle ms-1"></i></button>
+                        </div>
+                    </section>
+
+                    <section class="registration-step d-none" data-step="3" aria-hidden="true">
+                        <h5 class="fw-bold border-bottom pb-2 mb-3">4. Username and Password</h5>
+                        <div class="row g-3">
+                            <div class="col-12 form-field">
+                                <label for="username" class="form-label">Username (8–50 characters) *</label>
+                                <input id="username" type="text" name="username" class="form-control" minlength="8" maxlength="50" autocomplete="username" required data-warning="Choose a username between 8 and 50 characters.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                            <div class="col-md-6 form-field">
+                                <label for="password" class="form-label">Password *</label>
+                                <input id="password" type="password" name="password" class="form-control" minlength="8" pattern="[A-Za-z0-9]+" autocomplete="new-password" required data-warning="Password must be at least 8 characters and contain letters and numbers only.">
+                                <div class="field-feedback invalid-feedback"></div>
+                                <small class="form-text text-muted">At least 8 characters; letters and numbers only.</small>
+                            </div>
+                            <div class="col-md-6 form-field">
+                                <label for="confirmPassword" class="form-label">Confirm password *</label>
+                                <input id="confirmPassword" type="password" name="confirm_password" class="form-control" minlength="8" autocomplete="new-password" required data-warning="Re-enter the same password to confirm it.">
+                                <div class="field-feedback invalid-feedback"></div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-previous><i class="bi bi-arrow-left-circle me-1"></i>Back</button>
+                            <button type="submit" class="btn btn-gold rounded-pill px-4"><i class="bi bi-check2-circle me-1"></i>Submit Registration</button>
+                        </div>
+                    </section>
+                </form>
+            </div>
+            <div class="card-footer bg-white text-center py-3 border-top-0">
+                <span class="text-muted">Already registered?</span>
+                <a href="{{ url_for('login') }}" class="fw-bold text-decoration-none ms-1" style="color: var(--gold-dark);">Login here</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const form = document.getElementById('regForm');
+    const steps = Array.from(document.querySelectorAll('.registration-step'));
+    const stepLabel = document.getElementById('stepLabel');
+    const progress = document.getElementById('stepProgress');
+    const stepNames = ['Personal Information', 'Current and Home Address', 'Identification and Selfie', 'Username and Password'];
+    let activeStep = 0;
+
+    function validateField(field) {
+        field.setCustomValidity('');
+        const wrapper = field.closest('.form-field');
+        const feedback = wrapper.querySelector('.field-feedback');
+        let warning = '';
+
+        if (field.required && (field.type === 'file' ? !field.files.length : !field.value.trim())) {
+            warning = field.dataset.warning;
+        } else if (field.type === 'file' && field.files.length) {
+            const file = field.files[0];
+            if (!/\.(jpe?g|png|webp)$/i.test(file.name) || (file.type && !file.type.startsWith('image/'))) {
+                warning = field.dataset.warning;
+            }
+        } else if (field.id === 'dob' && field.value && field.value > field.max) {
+            warning = 'Date of birth cannot be in the future.';
+        } else if (field.id === 'confirmPassword' && field.value !== document.getElementById('password').value) {
+            warning = 'Password and confirm password do not match.';
+        } else if (field.value && !field.checkValidity()) {
+            warning = field.dataset.warning;
+        }
+
+        field.setCustomValidity(warning);
+        field.classList.toggle('is-invalid', Boolean(warning));
+        field.classList.toggle('is-valid', !warning && Boolean(field.value));
+        feedback.textContent = warning;
+        return !warning;
+    }
+
+    function validateStep(stepIndex) {
+        let valid = true;
+        const fields = steps[stepIndex].querySelectorAll('input, select, textarea');
+        fields.forEach(field => {
+            if (!validateField(field)) {
+                valid = false;
+            }
+        });
+        if (!valid) {
+            const firstInvalid = steps[stepIndex].querySelector('.is-invalid');
+            if (firstInvalid) firstInvalid.focus();
+        }
+        return valid;
+    }
+
+    function showStep(stepIndex) {
+        activeStep = stepIndex;
+        steps.forEach((step, index) => {
+            step.classList.toggle('d-none', index !== stepIndex);
+            step.setAttribute('aria-hidden', index !== stepIndex);
+        });
+        stepLabel.textContent = `Step ${stepIndex + 1} of 4: ${stepNames[stepIndex]}`;
+        progress.style.width = `${((stepIndex + 1) / steps.length) * 100}%`;
+        progress.parentElement.setAttribute('aria-valuenow', String(((stepIndex + 1) / steps.length) * 100));
+    }
+
+    form.querySelectorAll('[data-next]').forEach(button => {
+        button.addEventListener('click', () => {
+            if (validateStep(activeStep)) showStep(activeStep + 1);
+        });
+    });
+    form.querySelectorAll('[data-previous]').forEach(button => {
+        button.addEventListener('click', () => showStep(activeStep - 1));
+    });
+    form.querySelectorAll('input, select, textarea').forEach(field => {
+        field.addEventListener('input', () => validateField(field));
+        field.addEventListener('change', () => validateField(field));
+    });
+    form.addEventListener('submit', event => {
+        for (let index = 0; index < steps.length; index += 1) {
+            if (!validateStep(index)) {
+                event.preventDefault();
+                showStep(index);
+                const firstInvalid = steps[index].querySelector('.is-invalid');
+                if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+        }
+    });
+
+    [['validId', 'validIdPreview'], ['selfie', 'selfiePreview']].forEach(([inputId, previewId]) => {
+        const input = document.getElementById(inputId);
+        const preview = document.getElementById(previewId);
+        input.addEventListener('change', () => {
+            const file = input.files[0];
+            if (!file) {
+                preview.removeAttribute('src');
+                preview.classList.add('d-none');
+                return;
+            }
+            if (!file.type.startsWith('image/')) {
+                preview.removeAttribute('src');
+                preview.classList.add('d-none');
+                return;
+            }
+            preview.src = URL.createObjectURL(file);
+            preview.classList.remove('d-none');
+        });
+    });
+
+    const dob = document.getElementById('dob');
+    const today = new Date();
+    dob.max = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+})();
+</script>
+{% endblock %}
